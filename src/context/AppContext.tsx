@@ -21,7 +21,7 @@ import {
   TimetableVersion,
   ValidationReport,
 } from '../types/classrescue';
-import { apiRequest, setStoredToken } from '../lib/api';
+import { API_BASE_URL, apiRequest, setStoredToken } from '../lib/api';
 
 export interface IntegrationsStatus {
   geminiConfigured: boolean;
@@ -148,7 +148,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     refreshData();
 
-    const socket = io(window.location.origin, {
+    const socket = io(API_BASE_URL || window.location.origin, {
       withCredentials: true,
       transports: ['websocket', 'polling'],
     });
