@@ -1,23 +1,33 @@
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import { DatabaseState, DashboardSummary, DayOfWeek, DAYS_OF_WEEK, TEACHING_SLOTS } from '../src/types/classrescue.ts';
 import { buildSeedDatabase } from './seed.ts';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const DATA_DIR = IS_SERVERLESS
+  ? path.join(os.tmpdir(), 'classrescue-data')
+  : path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'classrescue-db.json');
 
 let memoryState: DatabaseState | null = null;
 
-function ensureDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+function ensureDir(): boolean {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    return true;
+  } catch (err) {
+    console.warn('[ClassRescue Store] Could not create data dir, using in-memory store:', err);
+    return false;
   }
 }
 
 export function getDb(): DatabaseState {
   if (memoryState) return memoryState;
-  ensureDir();
-  if (fs.existsSync(DB_FILE)) {
+  const hasDir = ensureDir();
+  if (hasDir && fs.existsSync(DB_FILE)) {
     try {
       const raw = fs.readFileSync(DB_FILE, 'utf8');
       const parsed = JSON.parse(raw) as DatabaseState;
@@ -42,10 +52,14 @@ export function getDb(): DatabaseState {
 
 export function saveDb(state: DatabaseState): void {
   memoryState = state;
-  ensureDir();
-  const tmpFile = `${DB_FILE}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(state, null, 2), 'utf8');
-  fs.renameSync(tmpFile, DB_FILE);
+  if (!ensureDir()) return;
+  try {
+    const tmpFile = `${DB_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(state, null, 2), 'utf8');
+    fs.renameSync(tmpFile, DB_FILE);
+  } catch (err) {
+    console.warn('[ClassRescue Store] Failed to persist db file, keeping in-memory:', err);
+  }
 }
 
 export function resetDbToSeed(): DatabaseState {

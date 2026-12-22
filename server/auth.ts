@@ -3,9 +3,21 @@ import type { NextFunction, Request, Response } from 'express';
 import { AuthUser, UserRecord, UserRole } from '../src/types/classrescue.ts';
 
 const EPHEMERAL_SECRET = crypto.randomBytes(32).toString('hex');
+let warnedMissingSecret = false;
 
 function getSessionSecret(): string {
-  return process.env.SESSION_SECRET || EPHEMERAL_SECRET;
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  if (process.env.VERCEL) {
+    const scope = process.env.VERCEL_PROJECT_ID || process.env.VERCEL_URL;
+    if (scope) {
+      if (!warnedMissingSecret) {
+        warnedMissingSecret = true;
+        console.warn('[ClassRescue Auth] SESSION_SECRET is not set. Set it in Vercel Environment Variables for production security.');
+      }
+      return crypto.createHash('sha256').update(scope).digest('hex');
+    }
+  }
+  return EPHEMERAL_SECRET;
 }
 
 export function hashPassword(password: string, salt?: string): { hash: string; salt: string } {

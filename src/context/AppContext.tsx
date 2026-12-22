@@ -148,9 +148,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     refreshData();
 
+    const isVercelServerless =
+      !API_BASE_URL &&
+      typeof window !== 'undefined' &&
+      window.location.hostname.endsWith('.vercel.app');
+
+    if (isVercelServerless) {
+      setRealtimeConnected(false);
+      return;
+    }
+
     const socket = io(API_BASE_URL || window.location.origin, {
       withCredentials: true,
       transports: ['websocket', 'polling'],
+      reconnectionAttempts: 3,
     });
     socketRef.current = socket;
 
