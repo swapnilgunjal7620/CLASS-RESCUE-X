@@ -1,0 +1,6 @@
+{
+  "name": "ClassRescue",
+  "description": "AI-powered college timetable management, clash validation, computer & lab inventory, and emergency rescheduling platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
